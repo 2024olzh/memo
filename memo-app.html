@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✨ 귀여운 메모장 ✨</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-bounce-custom {
+            animation: bounce 2s infinite;
+        }
+
+        .animate-slide-in {
+            animation: slideIn 0.5s ease-out;
+        }
+    </style>
+</head>
+<body class="font-sans bg-gradient-to-br from-[#FFE5E5] via-[#FFF0E5] to-[#E5F5FF] min-h-screen p-5">
+    <div class="max-w-4xl mx-auto">
+        <div class="text-center mb-8 animate-bounce-custom">
+            <h1 class="text-4xl md:text-5xl text-[#FF6B9D] drop-shadow-md mb-2">📝 귀여운 메모장 ✨</h1>
+            <p class="text-gray-500 text-lg">당신의 소중한 생각을 기록하세요!</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5 mb-5 justify-center">
+            <div class="flex-1 min-w-[200px] relative">
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    placeholder="🔍 메모 검색..." 
+                    class="w-full py-3 px-4 pr-10 border-[3px] border-[#FFB6C1] rounded-full text-base outline-none transition-all duration-300 bg-white focus:border-[#FF6B9D] focus:shadow-[0_0_10px_rgba(255,107,157,0.3)]"
+                >
+                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xl">🔍</span>
+            </div>
+            <button 
+                onclick="createNewMemo()" 
+                class="px-6 py-3 rounded-full text-base font-bold cursor-pointer transition-all duration-300 shadow-md hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 bg-gradient-to-r from-[#FF6B9D] to-[#FF8E9B] text-white"
+            >
+                ✨ 새메모
+            </button>
+            <button 
+                id="saveBtn" 
+                onclick="saveMemo()" 
+                class="hidden px-6 py-3 rounded-full text-base font-bold cursor-pointer transition-all duration-300 shadow-md hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 bg-gradient-to-r from-[#4ECDC4] to-[#44A08D] text-white"
+            >
+                💾 저장
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mt-5" id="memosContainer">
+            <!-- 메모 카드들이 여기에 동적으로 추가됩니다 -->
+        </div>
+    </div>
+
+    <script>
+        let memos = [];
+        let editingMemoId = null;
+        let searchQuery = '';
+
+        // 로컬 스토리지에서 메모 불러오기
+        function loadMemos() {
+            const saved = localStorage.getItem('cuteMemos');
+            if (saved) {
+                memos = JSON.parse(saved);
+            }
+            renderMemos();
+        }
+
+        // 메모 저장하기
+        function saveMemosToStorage() {
+            localStorage.setItem('cuteMemos', JSON.stringify(memos));
+        }
+
+        // 새 메모 생성
+        function createNewMemo() {
+            const newMemo = {
+                id: Date.now(),
+                content: '',
+                date: new Date().toLocaleString('ko-KR'),
+                editing: true
+            };
+            
+            memos.unshift(newMemo);
+            editingMemoId = newMemo.id;
+            saveMemosToStorage();
+            renderMemos();
+            
+            // 새 메모의 입력 필드에 포커스
+            setTimeout(() => {
+                const newMemoElement = document.querySelector(`[data-id="${newMemo.id}"] .memo-content.editable`);
+                if (newMemoElement) {
+                    newMemoElement.focus();
+                }
+            }, 100);
+        }
+
+        // 메모 수정 모드로 전환
+        function editMemo(id) {
+            if (editingMemoId && editingMemoId !== id) {
+                // 다른 메모가 수정 중이면 먼저 저장
+                saveMemo();
+            }
+            
+            editingMemoId = id;
+            const memo = memos.find(m => m.id === id);
+            if (memo) {
+                memo.editing = true;
+                renderMemos();
+                
+                // 수정 필드에 포커스
+                setTimeout(() => {
+                    const editElement = document.querySelector(`[data-id="${id}"] .memo-content.editable`);
+                    if (editElement) {
+                        editElement.focus();
+                    }
+                }, 100);
+            }
+        }
+
+        // 메모 저장
+        function saveMemo() {
+            if (!editingMemoId) return;
+            
+            const memo = memos.find(m => m.id === editingMemoId);
+            if (memo) {
+                const contentElement = document.querySelector(`[data-id="${editingMemoId}"] .memo-content.editable`);
+                if (contentElement) {
+                    memo.content = contentElement.value.trim();
+                    memo.date = new Date().toLocaleString('ko-KR');
+                }
+                memo.editing = false;
+            }
+            
+            editingMemoId = null;
+            saveMemosToStorage();
+            renderMemos();
+        }
+
+        // 메모 삭제
+        function deleteMemo(id) {
+            if (confirm('정말 이 메모를 삭제하시겠어요? 😢')) {
+                memos = memos.filter(m => m.id !== id);
+                if (editingMemoId === id) {
+                    editingMemoId = null;
+                }
+                saveMemosToStorage();
+                renderMemos();
+            }
+        }
+
+        // 메모 검색
+        function searchMemos() {
+            searchQuery = document.getElementById('searchInput').value.toLowerCase().trim();
+            renderMemos();
+        }
+
+        // 메모 렌더링
+        function renderMemos() {
+            const container = document.getElementById('memosContainer');
+            const saveBtn = document.getElementById('saveBtn');
+            
+            // 저장 버튼 표시/숨김
+            if (editingMemoId) {
+                saveBtn.classList.remove('hidden');
+                saveBtn.classList.add('inline-block');
+            } else {
+                saveBtn.classList.add('hidden');
+                saveBtn.classList.remove('inline-block');
+            }
+
+            // 검색 필터링
+            let filteredMemos = memos;
+            if (searchQuery) {
+                filteredMemos = memos.filter(memo => 
+                    memo.content.toLowerCase().includes(searchQuery)
+                );
+            }
+
+            // 빈 상태 처리
+            if (memos.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-16 px-5 text-gray-500 col-span-full">
+                        <div class="text-6xl mb-5">📝</div>
+                        <div class="text-xl">아직 메모가 없어요!<br>새 메모를 작성해보세요 ✨</div>
+                    </div>
+                `;
+                return;
+            }
+
+            // 검색 결과 없음 처리
+            if (searchQuery && filteredMemos.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 px-5 text-gray-500 text-lg col-span-full">
+                        🔍 검색 결과가 없어요!<br>다른 키워드로 검색해보세요.
+                    </div>
+                `;
+                return;
+            }
+
+            // 메모 카드 렌더링
+            container.innerHTML = filteredMemos.map(memo => {
+                const isEditing = memo.editing && editingMemoId === memo.id;
+                const cardBaseClass = 'bg-white rounded-3xl p-5 shadow-lg transition-all duration-300 relative border-[3px] animate-slide-in';
+                const cardHoverClass = 'hover:-translate-y-1 hover:shadow-2xl hover:border-[#FFB6C1]';
+                const cardEditingClass = isEditing ? 'border-[#4ECDC4] shadow-[0_0_20px_rgba(78,205,196,0.3)]' : 'border-transparent';
+                
+                return `
+                    <div class="${cardBaseClass} ${cardHoverClass} ${cardEditingClass}" data-id="${memo.id}">
+                        <div class="flex justify-between items-center mb-4 pb-2.5 border-b-2 border-dashed border-[#FFE5E5]">
+                            <div class="text-sm text-gray-500">📅 ${memo.date}</div>
+                            <div class="flex gap-2">
+                                <button 
+                                    class="w-9 h-9 rounded-full border-none cursor-pointer text-xl transition-all duration-300 flex items-center justify-center bg-[#FFE5E5] text-[#FF6B9D] hover:bg-[#FF6B9D] hover:text-white hover:rotate-[15deg] hover:scale-110" 
+                                    onclick="editMemo(${memo.id})" 
+                                    title="수정"
+                                >
+                                    ✏️
+                                </button>
+                                <button 
+                                    class="w-9 h-9 rounded-full border-none cursor-pointer text-xl transition-all duration-300 flex items-center justify-center bg-[#FFE5E5] text-[#FF4444] hover:bg-[#FF4444] hover:text-white hover:-rotate-[15deg] hover:scale-110" 
+                                    onclick="deleteMemo(${memo.id})" 
+                                    title="삭제"
+                                >
+                                    🗑️
+                                </button>
+                            </div>
+                        </div>
+                        ${isEditing 
+                            ? `<textarea 
+                                class="w-full min-h-[120px] bg-[#FFF9F9] border-2 border-dashed border-[#FFB6C1] rounded-xl p-2.5 outline-none font-inherit text-inherit resize-y transition-all duration-300 focus:border-[#4ECDC4] focus:bg-[#F0FFFF]" 
+                                onblur="handleBlur(${memo.id})"
+                            >${memo.content}</textarea>`
+                            : `<div class="min-h-[100px] text-gray-800 leading-relaxed break-words whitespace-pre-wrap">${memo.content || '내용을 입력하세요...'}</div>`
+                        }
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 포커스 잃을 때 처리 (자동 저장 안 함 - 저장 버튼 사용)
+        function handleBlur(id) {
+            // blur 이벤트는 무시하고 저장 버튼을 사용하도록 함
+        }
+
+        // 검색 입력 이벤트
+        document.getElementById('searchInput').addEventListener('input', searchMemos);
+
+        // Enter 키로 저장 (수정 모드에서)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.ctrlKey && editingMemoId) {
+                saveMemo();
+            }
+        });
+
+        // 초기 로드
+        loadMemos();
+    </script>
+</body>
+</html>
